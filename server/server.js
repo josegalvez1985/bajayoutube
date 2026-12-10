@@ -18,11 +18,15 @@ const NOTES = { 2160: '4K', 1440: '2K', 1080: 'Full HD', 720: 'HD', 144: 'Ahorra
 // yt-dlp reescribe el archivo de cookies al terminar y /etc/secrets es de solo lectura: usamos una copia.
 const baseArgs = ['--no-playlist', '--js-runtimes', 'node']
 if (process.env.FFMPEG) baseArgs.push('--ffmpeg-location', process.env.FFMPEG)
+let cookiesLoaded = false
 if (process.env.COOKIES_FILE && existsSync(process.env.COOKIES_FILE)) {
   const copy = join(tmpdir(), 'bajayoutube-cookies.txt')
   copyFileSync(process.env.COOKIES_FILE, copy)
   baseArgs.push('--cookies', copy)
+  cookiesLoaded = true
 }
+// Solo ruta y estado, nunca el contenido del archivo.
+console.log(`cookies: ${cookiesLoaded ? 'si' : 'no'} (COOKIES_FILE=${process.env.COOKIES_FILE || 'sin definir'}${process.env.COOKIES_FILE && !cookiesLoaded ? ', el archivo no existe' : ''})`)
 
 function run(args, signal) {
   return new Promise((resolve) => {
@@ -43,7 +47,7 @@ function ytError(full) {
   // Clasificar solo con las líneas ERROR: (los WARNING: pueden nombrar "rate-limited", "not available", etc.).
   const errLines = full.split('\n').filter((l) => l.startsWith('ERROR:')).join('\n')
   const err = errLines || full
-  const d = `[yt-dlp ${version}] ${full.trim().slice(0, 2000)}`
+  const d = `[yt-dlp ${version}] [cookies:${cookiesLoaded ? 'si' : 'no'}] ${full.trim().slice(0, 2000)}`
   if (/ENOENT/.test(full)) return [500, 'yt-dlp no está instalado en el servidor.', d]
   if (/not a bot/i.test(err)) return [503, 'YouTube bloqueó al servidor (pide confirmar que no es un bot). Probá de nuevo más tarde.', d]
   if (/ip is likely being blocked|rate-limited|captcha|HTTP Error 429/i.test(err)) return [503, 'YouTube está limitando al servidor. Probá de nuevo más tarde.', d]
