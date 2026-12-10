@@ -151,6 +151,10 @@ http
     const format = url.searchParams.get('format') || ''
     try {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Método no permitido.' })
+      if (url.pathname === '/') {
+        res.writeHead(302, { Location: 'https://josegalvez1985.github.io/bajayoutube/' })
+        return res.end()
+      }
       if (url.pathname === '/health') {
         res.writeHead(200, { 'Content-Type': 'text/plain' })
         return res.end('ok')
