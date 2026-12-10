@@ -32,8 +32,8 @@ jobs:
           # Opcional: URL del servidor de descargas (Settings > Secrets and variables > Actions > Variables).
           VITE_API_BASE: ${{ vars.VITE_API_BASE }}
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
