@@ -8,6 +8,11 @@ on:
 
 permissions:
   contents: read
+  actions: write # para borrar los APK de corridas anteriores
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -51,3 +56,24 @@ jobs:
           name: bajayoutube-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      # Deja solo el APK de esta corrida: borra los de corridas anteriores.
+      - name: Delete previous APKs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              per_page: 100,
+            });
+            for (const a of artifacts) {
+              if (a.name === "bajayoutube-apk" && a.workflow_run?.id !== context.runId) {
+                await github.rest.actions.deleteArtifact({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  artifact_id: a.id,
+                });
+                core.info(`Borrado ${a.name} (run ${a.workflow_run?.id})`);
+              }
+            }
