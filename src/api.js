@@ -1,10 +1,10 @@
-// Capa de datos. bajá es una app de Android (Capacitor): la extracción y la descarga
+// Capa de datos. bajarYoutube es una app de Android (Capacitor): la extracción y la descarga
 // las hace el plugin nativo "Downloader" en el teléfono; no hay servidor.
 //
 //   Downloader.getInfo({ id })
 //     -> { id, title, author, thumbnail, formats: [{ id, kind: 'video'|'audio', container: 'mp4'|'webm'|'m4a'|'opus', quality, note, size, recommended? }] }
 //   Downloader.download({ id, format, downloadId })
-//     -> { name, size, uri } cuando el archivo quedó en Descargas/bajá
+//     -> { name, size, uri } cuando el archivo quedó en Descargas/bajarYoutube
 //   Downloader.addListener('progress', ({ downloadId, loaded, total }) => …)
 //   Downloader.cancel({ downloadId })  -> download rechaza con code === 'CANCELLED'
 //   Errores: la promesa rechaza con err.message ya en español.
@@ -17,7 +17,7 @@ const Downloader = registerPlugin('Downloader')
 
 export async function getVideoInfo(id) {
   if (!Capacitor.isNativePlatform()) {
-    throw new Error('bajá funciona como app de Android. Instalá el APK para bajar videos.')
+    throw new Error('bajarYoutube funciona como app de Android. Instalá el APK para bajar videos.')
   }
   return Downloader.getInfo({ id })
 }

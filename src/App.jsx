@@ -67,13 +67,22 @@ export default function App() {
 
   return (
     <div className="page">
-      <header className="top">
-        <span className="wordmark" aria-label="bajá">
-          bajá
-        </span>
-      </header>
-
       <main>
+        <section className="panel" aria-labelledby="hero-title">
+        <div className="hero-flow" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        <div className="panel-inner">
+        <header className="top">
+          <span className="wordmark" aria-label="bajarYoutube">
+            bajarYoutube
+          </span>
+        </header>
+        <h1 id="hero-title" className="hero-title">
+          Pegá el enlace y bajalo.
+        </h1>
         <form
           className="hero"
           onSubmit={(e) => {
@@ -136,7 +145,10 @@ export default function App() {
             </div>
           </div>
         </form>
+        </div>
+        </section>
 
+        <div className="content">
         <div aria-live="polite">
           {loading && (
             <section className="result is-loading">
@@ -164,6 +176,7 @@ export default function App() {
           onCancel={(item) => item.controller.abort()}
           onRemove={(item) => setDownloads((list) => list.filter((d) => d.key !== item.key))}
         />
+        </div>
       </main>
     </div>
   )
