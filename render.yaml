@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: bajayoutube-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /health
+    envVars:
+      - key: ALLOWED_ORIGIN
+        value: https://josegalvez1985.github.io

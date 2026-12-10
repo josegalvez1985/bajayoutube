@@ -15,7 +15,7 @@ export const DEMO = !API_BASE
 export async function getVideoInfo(id) {
   if (!DEMO) {
     const res = await fetch(`${API_BASE}/info?id=${id}`)
-    if (!res.ok) throw new Error('El servidor no pudo leer este video. Puede ser privado o tener restricción de edad.')
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'El servidor no pudo leer este video. Puede ser privado o tener restricción de edad.')
     return res.json()
   }
 
@@ -47,7 +47,7 @@ export async function downloadFormat(video, format, { signal, onProgress }) {
   if (DEMO) throw new Error('No hay un servidor de descargas configurado (VITE_API_BASE).')
 
   const res = await fetch(`${API_BASE}/download?id=${video.id}&format=${format.id}`, { signal })
-  if (!res.ok || !res.body) throw new Error('El servidor no pudo bajar este formato. Probá con otra calidad.')
+  if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error || 'El servidor no pudo bajar este formato. Probá con otra calidad.')
 
   const total = Number(res.headers.get('content-length')) || format.size
   const reader = res.body.getReader()
