@@ -16,7 +16,7 @@ const HEIGHTS = [2160, 1440, 1080, 720, 480, 360, 240, 144]
 const NOTES = { 2160: '4K', 1440: '2K', 1080: 'Full HD', 720: 'HD', 144: 'Ahorra datos' }
 
 // yt-dlp reescribe el archivo de cookies al terminar y /etc/secrets es de solo lectura: usamos una copia.
-const baseArgs = ['--no-warnings', '--no-playlist', '--js-runtimes', 'node']
+const baseArgs = ['--no-playlist', '--js-runtimes', 'node']
 if (process.env.FFMPEG) baseArgs.push('--ffmpeg-location', process.env.FFMPEG)
 if (process.env.COOKIES_FILE && existsSync(process.env.COOKIES_FILE)) {
   const copy = join(tmpdir(), 'bajayoutube-cookies.txt')
@@ -47,7 +47,7 @@ function ytError(err) {
   if (/confirm your age|age.restrict|inappropriate for some users/i.test(err)) return [403, 'El video tiene restricción de edad.']
   if (/requested format is not available/i.test(err)) return [422, 'Ese formato no está disponible para este video. Probá con otra calidad.']
   if (/video unavailable|not available|removed|does not exist/i.test(err)) return [404, 'El video no está disponible. Puede haber sido eliminado.']
-  return [502, 'No se pudo procesar el video. Probá de nuevo en un rato.', `[yt-dlp ${version}] ${err.trim().slice(-300)}`]
+  return [502, 'No se pudo procesar el video. Probá de nuevo en un rato.', `[yt-dlp ${version}] ${err.trim().slice(0, 2000)}`]
 }
 
 function sendJson(res, status, body) {

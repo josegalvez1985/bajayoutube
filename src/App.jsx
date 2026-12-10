@@ -4,8 +4,6 @@ import { getVideoInfo, downloadFormat } from './api.js'
 import FormatPicker from './FormatPicker.jsx'
 import Downloads from './Downloads.jsx'
 
-const EXAMPLE = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
-
 export default function App() {
   const [url, setUrl] = useState('')
   const [loading, setLoading] = useState(false)
@@ -124,22 +122,8 @@ export default function App() {
           )}
           </div>
           <div className="hero-row">
-            <p id="hero-help" className={error ? 'help is-error' : 'help'} role={error ? 'alert' : undefined}>
-              {error || (
-                <>
-                  Sirve con videos, Shorts y enlaces youtu.be.{' '}
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => {
-                      setUrl(EXAMPLE)
-                      search(EXAMPLE)
-                    }}
-                  >
-                    Probar con un ejemplo
-                  </button>
-                </>
-              )}
+            <p id="hero-help" className="help is-error" role="alert">
+              {error}
             </p>
             <div className="hero-actions">
               <button type="button" className="btn btn-quiet" onClick={pasteFromClipboard}>

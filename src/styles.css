@@ -176,18 +176,6 @@ main {
   font-weight: 500;
 }
 
-.link {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--cobalt);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1.5px;
-  cursor: pointer;
-}
-
 .hero-actions {
   display: flex;
   gap: 10px;
