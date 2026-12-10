@@ -1,42 +1,39 @@
 ---
 name: seguridad-app
-description: Checklist de seguridad defensiva de TuSolo (firma del APK y secretos, workflows de GitHub Actions, plugin nativo, configuración de Capacitor, XSS y dependencias). Usar al revisar cambios sensibles o pedir una auditoría. Complementa a la skill integrada security-review.
+description: Checklist de seguridad defensiva de bajá (servidor de descargas, yt-dlp, CORS, cookies y secretos en Render, workflow de GitHub Pages, XSS y dependencias). Usar al revisar cambios sensibles o pedir una auditoría. Complementa a la skill integrada security-review.
 ---
 
 # Seguridad de la aplicación
 
 Solo análisis defensivo sobre el repo. Nunca copiar un secreto a un informe.
 
-## Firma y secretos
+## Servidor (`server/server.js`)
 
-- [ ] Keystores (`*.keystore`, `*.jks`), `keystore-base64.txt` y contraseñas **no** trackeados (`git ls-files`). Hoy lo están: pendiente conocido grave.
-- [ ] `android/app/build.gradle` sin contraseñas por defecto en el código; solo variables de entorno.
-- [ ] Nada secreto en variables `VITE_*` (terminan en el bundle público).
+- [ ] `spawn` con array de argumentos, sin shell.
+- [ ] `id` y `format` validados con `ID_RE` y `FORMAT_RE` antes de cualquier llamada a yt-dlp; ningún otro parámetro del query llega a los argumentos.
+- [ ] Nombre del archivo controlado por yt-dlp (`-o '%(title).150B.%(ext)s'`) dentro de la carpeta temporal; `Content-Disposition` con `filename*` codificado.
+- [ ] Carpeta temporal borrada en `finally` y yt-dlp terminado si el cliente corta.
+- [ ] `ALLOWED_ORIGIN` configurado en Render (si falta queda `*`).
+- [ ] El `detail` de los errores no expone rutas de secretos ni cookies.
+- [ ] Abuso: no hay autenticación ni límite de pedidos; evaluar si hace falta según el uso.
 
-## CI (`.github/workflows/`)
+## Secretos
 
-- [ ] Permisos mínimos: `contents: read`; `actions: write` solo para borrar paquetes viejos (`build-aab.yml`).
+- [ ] Cookies de YouTube solo como Secret File de Render (`COOKIES_FILE`), nunca trackeadas (`git ls-files`).
+- [ ] Nada secreto en variables `VITE_*` (terminan en el bundle público); `VITE_API_BASE` es pública por diseño.
+- [ ] `.env` en `.gitignore`.
+
+## CI (`.github/workflows/deploy.yml`)
+
+- [ ] Permisos mínimos: `contents: read`, `pages: write`, `id-token: write`.
 - [ ] Sin `${{ }}` interpolado dentro de `run` con datos controlables (títulos de PR, ramas).
-- [ ] Acciones de terceros con versión fija.
-- [ ] `PLAY_SERVICE_ACCOUNT_JSON` solo como secret: nunca en el repo ni en logs.
-
-## Modelos y licencias
-
-- [ ] Modelos (`public/basic-pitch/`) empaquetados en el repo; nunca cargados desde CDN ni de internet (ruta local vía `BASE_URL`).
-- [ ] Licencias de dependencias permisivas (MIT, Apache-2.0, BSD, ISC). Nada AGPL, GPL ni no comercial: la app es paga. Revisar el campo `license` de `package-lock.json` en cada alta o actualización.
-- [ ] El audio se analiza en el teléfono: ninguna API externa recibe el audio.
-
-## Nativo (`YoutubePlugin.java`, `capacitor.config.ts`)
-
-- [ ] Solo se aceptan URLs de YouTube (validación también del lado nativo, no solo `isValidYoutubeUrl`).
-- [ ] Archivos escritos solo en caché, con nombre controlado (sin path traversal desde el título).
-- [ ] `allowMixedContent` justificado o desactivado.
+- [ ] Acciones oficiales con versión fija.
 
 ## Front
 
-- [ ] Sin `dangerouslySetInnerHTML` con datos externos (título del video).
-- [ ] Nombre del `.txt` saneado (ya se hace en `downloadTab`).
-- [ ] Links externos con `rel="noopener noreferrer"`.
+- [ ] Sin `dangerouslySetInnerHTML` con datos externos (título y autor del video).
+- [ ] Iframe de `youtube-nocookie.com`; links externos con `rel="noopener noreferrer"`.
+- [ ] Object URLs de las descargas liberadas con `URL.revokeObjectURL`.
 
 ## Claude Code
 
@@ -44,7 +41,7 @@ Solo análisis defensivo sobre el repo. Nunca copiar un secreto a un informe.
 
 ## Dependencias
 
-`npm audit --omit=dev` (solo lectura); reportar, no actualizar sin aprobación.
+`npm audit --omit=dev` (solo lectura); reportar, no actualizar sin aprobación. El servidor no tiene dependencias npm; yt-dlp se actualiza solo al arrancar (`yt-dlp -U`).
 
 ## Formato del hallazgo
 

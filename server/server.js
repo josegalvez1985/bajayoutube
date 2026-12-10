@@ -39,15 +39,19 @@ function run(args, signal) {
 let version = '?'
 run(['--version']).then(({ out, err }) => console.log(`yt-dlp ${(version = (out || err).trim())}`))
 
-function ytError(err) {
-  if (/ENOENT/.test(err)) return [500, 'yt-dlp no está instalado en el servidor.']
-  if (/not a bot/i.test(err)) return [503, 'YouTube bloqueó al servidor (pide confirmar que no es un bot). Probá de nuevo más tarde.']
-  if (/ip is likely being blocked|rate-limited|captcha|HTTP Error 429/i.test(err)) return [503, 'YouTube está limitando al servidor. Probá de nuevo más tarde.']
-  if (/private video/i.test(err)) return [403, 'El video es privado.']
-  if (/confirm your age|age.restrict|inappropriate for some users/i.test(err)) return [403, 'El video tiene restricción de edad.']
-  if (/requested format is not available/i.test(err)) return [422, 'Ese formato no está disponible para este video. Probá con otra calidad.']
-  if (/video unavailable|not available|removed|does not exist/i.test(err)) return [404, 'El video no está disponible. Puede haber sido eliminado.']
-  return [502, 'No se pudo procesar el video. Probá de nuevo en un rato.', `[yt-dlp ${version}] ${err.trim().slice(0, 2000)}`]
+function ytError(full) {
+  // Clasificar solo con las líneas ERROR: (los WARNING: pueden nombrar "rate-limited", "not available", etc.).
+  const errLines = full.split('\n').filter((l) => l.startsWith('ERROR:')).join('\n')
+  const err = errLines || full
+  const d = `[yt-dlp ${version}] ${full.trim().slice(0, 2000)}`
+  if (/ENOENT/.test(full)) return [500, 'yt-dlp no está instalado en el servidor.', d]
+  if (/not a bot/i.test(err)) return [503, 'YouTube bloqueó al servidor (pide confirmar que no es un bot). Probá de nuevo más tarde.', d]
+  if (/ip is likely being blocked|rate-limited|captcha|HTTP Error 429/i.test(err)) return [503, 'YouTube está limitando al servidor. Probá de nuevo más tarde.', d]
+  if (/private video/i.test(err)) return [403, 'El video es privado.', d]
+  if (/confirm your age|age.restrict|inappropriate for some users/i.test(err)) return [403, 'El video tiene restricción de edad.', d]
+  if (/requested format is not available/i.test(err)) return [422, 'Ese formato no está disponible para este video. Probá con otra calidad.', d]
+  if (/video unavailable|not available|removed|does not exist/i.test(err)) return [404, 'El video no está disponible. Puede haber sido eliminado.', d]
+  return [502, 'No se pudo procesar el video. Probá de nuevo en un rato.', d]
 }
 
 function sendJson(res, status, body) {
