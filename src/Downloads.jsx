@@ -1,7 +1,7 @@
 import { formatBytes } from './youtube.js'
 
 const STATE_TEXT = {
-  done: 'Descargado',
+  done: 'Guardado en Descargas',
   cancelled: 'Cancelado',
   error: 'No se descargó',
 }

@@ -7,7 +7,7 @@ const KINDS = [
 ]
 
 export default function FormatPicker({ formats, onDownload }) {
-  const [kind, setKind] = useState('video')
+  const [kind, setKind] = useState(formats.some((f) => f.kind === 'video') ? 'video' : 'audio')
   const [container, setContainer] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
 
@@ -53,12 +53,12 @@ export default function FormatPicker({ formats, onDownload }) {
       <fieldset className="qualities">
         <legend className="sr-only">Calidad</legend>
         {list.map((f) => (
-          <label key={f.id} className={f.id === selected.id ? 'quality is-on' : 'quality'}>
+          <label key={f.id} className={f.id === selected?.id ? 'quality is-on' : 'quality'}>
             <input
               type="radio"
               name="quality"
               className="sr-only"
-              checked={f.id === selected.id}
+              checked={f.id === selected?.id}
               onChange={() => setSelectedId(f.id)}
             />
             <span className="q-name">{f.quality}</span>
@@ -73,7 +73,9 @@ export default function FormatPicker({ formats, onDownload }) {
         ))}
       </fieldset>
 
-      <button type="button" className="btn btn-primary btn-download" onClick={() => onDownload(selected)}>
+      {!selected && <p className="help">No hay formatos de {kind === 'video' ? 'video' : 'audio'} para este enlace.</p>}
+
+      <button type="button" className="btn btn-primary btn-download" disabled={!selected} onClick={() => onDownload(selected)}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path
             d="M12 4v11m-5-5 5 5 5-5M5 20h14"
@@ -84,7 +86,7 @@ export default function FormatPicker({ formats, onDownload }) {
             strokeLinejoin="round"
           />
         </svg>
-        Bajar {current.toUpperCase()} en {selected.quality}
+        {selected ? `Bajar ${current.toUpperCase()} en ${selected.quality}` : 'Bajar'}
       </button>
     </div>
   )

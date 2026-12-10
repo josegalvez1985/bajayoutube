@@ -21,6 +21,7 @@ export default function App() {
     }
     if (id === video?.id) return
     setError('')
+    setVideo(null)
     setLoading(true)
     try {
       setVideo(await getVideoInfo(id))
