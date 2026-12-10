@@ -36,14 +36,18 @@ function run(args, signal) {
   })
 }
 
+let version = '?'
+run(['--version']).then(({ out, err }) => console.log(`yt-dlp ${(version = (out || err).trim())}`))
+
 function ytError(err) {
   if (/ENOENT/.test(err)) return [500, 'yt-dlp no está instalado en el servidor.']
   if (/not a bot/i.test(err)) return [503, 'YouTube bloqueó al servidor (pide confirmar que no es un bot). Probá de nuevo más tarde.']
+  if (/ip is likely being blocked|rate-limited|captcha|HTTP Error 429/i.test(err)) return [503, 'YouTube está limitando al servidor. Probá de nuevo más tarde.']
   if (/private video/i.test(err)) return [403, 'El video es privado.']
   if (/confirm your age|age.restrict|inappropriate for some users/i.test(err)) return [403, 'El video tiene restricción de edad.']
   if (/requested format is not available/i.test(err)) return [422, 'Ese formato no está disponible para este video. Probá con otra calidad.']
   if (/video unavailable|not available|removed|does not exist/i.test(err)) return [404, 'El video no está disponible. Puede haber sido eliminado.']
-  return [502, 'No se pudo procesar el video. Probá de nuevo en un rato.']
+  return [502, 'No se pudo procesar el video. Probá de nuevo en un rato.', `[yt-dlp ${version}] ${err.trim().slice(-300)}`]
 }
 
 function sendJson(res, status, body) {
@@ -55,8 +59,8 @@ async function info(res, id) {
   const { code, out, err } = await run(['-J', `https://www.youtube.com/watch?v=${id}`])
   if (code !== 0) {
     console.error(err)
-    const [status, error] = ytError(err)
-    return sendJson(res, status, { error })
+    const [status, error, detail] = ytError(err)
+    return sendJson(res, status, { error, detail })
   }
   const j = JSON.parse(out)
   const size = (f) => f.filesize || f.filesize_approx || 0
@@ -119,8 +123,8 @@ async function download(res, id, format) {
     if (abort.signal.aborted) return
     if (code !== 0) {
       console.error(err)
-      const [status, error] = ytError(err)
-      return sendJson(res, status, { error })
+      const [status, error, detail] = ytError(err)
+      return sendJson(res, status, { error, detail })
     }
     const name = (await readdir(dir)).find((f) => f.endsWith(`.${container}`))
     if (!name) return sendJson(res, 500, { error: 'No se generó el archivo. Probá con otra calidad.' })

@@ -1,13 +1,16 @@
 // Capa de datos. YouTube no permite descargar desde el navegador (CORS y URLs firmadas),
-// así que la descarga real necesita un servidor. Definí VITE_API_BASE en un archivo .env
-// y el front usa estos endpoints:
+// así que la descarga real la hace el servidor de server/ (desplegado en Render).
+// Su URL llega en VITE_API_BASE: en GitHub Pages es una variable del repositorio
+// (Settings > Secrets and variables > Actions > Variables); en local, un archivo .env.
 //
 //   GET {API_BASE}/info?id=VIDEO_ID
-//     -> { id, title, author, thumbnail, formats: [{ id, kind: 'video'|'audio', container, quality, note, size }] }
+//     -> { id, title, author, thumbnail, formats: [{ id, kind: 'video'|'audio', container, quality, note, size, recommended? }] }
 //   GET {API_BASE}/download?id=VIDEO_ID&format=FORMAT_ID
 //     -> el archivo (con Content-Length para mostrar el progreso)
+//   Errores: { error: 'mensaje para mostrar' }
 //
 // Sin VITE_API_BASE la app lee título y miniatura reales, pero no puede bajar archivos.
+// Detalles en README.md.
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 export const DEMO = !API_BASE

@@ -8,4 +8,5 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY server.js .
-CMD ["node", "server.js"]
+# Render cachea la capa del RUN de arriba: sin esto yt-dlp queda viejo y YouTube lo rompe seguido.
+CMD ["sh", "-c", "yt-dlp -U || true; exec node server.js"]
