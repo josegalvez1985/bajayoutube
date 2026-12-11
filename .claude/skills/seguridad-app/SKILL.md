@@ -1,39 +1,38 @@
 ---
 name: seguridad-app
-description: Checklist de seguridad defensiva de bajá (servidor de descargas, yt-dlp, CORS, cookies y secretos en Render, workflow de GitHub Pages, XSS y dependencias). Usar al revisar cambios sensibles o pedir una auditoría. Complementa a la skill integrada security-review.
+description: Checklist de seguridad defensiva de bajarYoutube (plugin nativo, permisos del manifest, guardado de archivos, workflow de la APK, WebView y dependencias). Usar al revisar cambios sensibles o pedir una auditoría. Complementa a la skill integrada security-review.
 ---
 
 # Seguridad de la aplicación
 
 Solo análisis defensivo sobre el repo. Nunca copiar un secreto a un informe.
 
-## Servidor (`server/server.js`)
+## Plugin nativo (`DownloaderPlugin.java`)
 
-- [ ] `spawn` con array de argumentos, sin shell.
-- [ ] `id` y `format` validados con `ID_RE` y `FORMAT_RE` antes de cualquier llamada a yt-dlp; ningún otro parámetro del query llega a los argumentos.
-- [ ] Nombre del archivo controlado por yt-dlp (`-o '%(title).150B.%(ext)s'`) dentro de la carpeta temporal; `Content-Disposition` con `filename*` codificado.
-- [ ] Carpeta temporal borrada en `finally` y yt-dlp terminado si el cliente corta.
-- [ ] `ALLOWED_ORIGIN` configurado en Render (si falta queda `*`).
-- [ ] El `detail` de los errores no expone rutas de secretos ni cookies.
-- [ ] Abuso: no hay autenticación ni límite de pedidos; evaluar si hace falta según el uso.
+- [ ] `id` y `format` que llegan de la web validados antes de usarlos (formatos conocidos, `isKnownHeight`).
+- [ ] Nombre del archivo tomado del título del video pasado por `safeName()` (sin `/`, `\`, `..`, controles; ≤ 240 bytes).
+- [ ] `saveLegacy()` escribe solo dentro de Descargas/bajarYoutube y no pisa archivos existentes.
+- [ ] Temporales en `getCacheDir()` borrados en `finally`; cancelar corta el pedido.
+- [ ] Mensajes de error genéricos en español: sin rutas ni trazas hacia la web.
 
-## Secretos
+## Manifest y permisos
 
-- [ ] Cookies de YouTube solo como Secret File de Render (`COOKIES_FILE`), nunca trackeadas (`git ls-files`).
-- [ ] Nada secreto en variables `VITE_*` (terminan en el bundle público); `VITE_API_BASE` es pública por diseño.
-- [ ] `.env` en `.gitignore`.
+- [ ] Permisos mínimos: `INTERNET` y `WRITE_EXTERNAL_STORAGE` con `maxSdkVersion="28"` (solo Android 9).
+- [ ] `FileProvider` con `exported="false"`; revisar que `file_paths.xml` no exponga más de lo necesario.
+- [ ] `MainActivity` exportada solo por el launcher.
 
-## CI (`.github/workflows/deploy.yml`)
+## APK y CI (`.github/workflows/build-apk.yml`)
 
-- [ ] Permisos mínimos: `contents: read`, `pages: write`, `id-token: write`.
+- [ ] APK debug sin firmar para tienda: aceptable para uso personal; no distribuir como versión final.
+- [ ] Sin keystores ni contraseñas en el repo (`git ls-files`).
+- [ ] Permisos del workflow: `contents: read` y `actions: write` (solo para borrar artefactos viejos).
 - [ ] Sin `${{ }}` interpolado dentro de `run` con datos controlables (títulos de PR, ramas).
 - [ ] Acciones oficiales con versión fija.
 
-## Front
+## Pantalla (WebView)
 
 - [ ] Sin `dangerouslySetInnerHTML` con datos externos (título y autor del video).
 - [ ] Iframe de `youtube-nocookie.com`; links externos con `rel="noopener noreferrer"`.
-- [ ] Object URLs de las descargas liberadas con `URL.revokeObjectURL`.
 
 ## Claude Code
 
@@ -41,7 +40,9 @@ Solo análisis defensivo sobre el repo. Nunca copiar un secreto a un informe.
 
 ## Dependencias
 
-`npm audit --omit=dev` (solo lectura); reportar, no actualizar sin aprobación. El servidor no tiene dependencias npm; yt-dlp se actualiza solo al arrancar (`yt-dlp -U`).
+`npm audit --omit=dev` (solo lectura) y versiones de NewPipeExtractor / OkHttp en `android/app/build.gradle`; reportar, no actualizar sin aprobación.
+
+`server/`, `render.yaml` y `deploy.yml` son de la versión anterior y la app no los usa; revisarlos solo si se pide.
 
 ## Formato del hallazgo
 

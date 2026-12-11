@@ -1,6 +1,6 @@
 ---
 name: analisis-requisitos
-description: Convertir un pedido en requisitos, criterios de aceptación verificables y un plan de tareas por agente antes de implementar. Usar ante pedidos nuevos o ambiguos, cambios que tocan la web y el servidor a la vez, o cuando hace falta aprobación antes de programar.
+description: Convertir un pedido en requisitos, criterios de aceptación verificables y un plan de tareas por agente antes de implementar. Usar ante pedidos nuevos o ambiguos, cambios que tocan la pantalla y el plugin nativo a la vez, o cuando hace falta aprobación antes de programar.
 ---
 
 # Análisis de requisitos
@@ -10,15 +10,15 @@ description: Convertir un pedido en requisitos, criterios de aceptación verific
 - **Alcance / fuera de alcance**. Separar hechos (código, pedido) de supuestos.
 
 ## 2. Requisitos
-- Funcionales y no funcionales: escritorio y celular, tiempos de espera (Render free se duerme), tamaño de los archivos.
-- ¿Toca solo la web, solo el servidor, o los dos (contrato `src/api.js` ↔ `server/server.js`)?
-- ¿Sigue funcionando el modo demo (sin `VITE_API_BASE`)?
+- Funcionales y no funcionales: teléfono y tablet Fire, Android 9 (APK fire) y 10+, tamaño de los archivos, velocidad de descarga.
+- ¿Toca solo la pantalla (`src/`), solo el plugin nativo, o los dos (contrato `src/api.js` ↔ `DownloaderPlugin.java`)?
+- ¿Afecta a una sola variante (`standard` / `fire`) o a las dos?
 
 ## 3. Criterios de aceptación
 "Dado / cuando / entonces", verificables por QA. Incluir: progreso, error con mensaje claro, cancelar, celular.
 
 ## 4. Riesgos y preguntas
-Riesgos (YouTube bloquea la IP de Render, límites del plan free, archivos grandes en memoria del navegador, cambios de yt-dlp) y preguntas bloqueantes **antes** de implementar.
+Riesgos (YouTube cambia y NewPipeExtractor queda viejo, verificación anti-bot, APIs que no existen en Android 9, WebView viejo en Fire OS, espacio en el equipo) y preguntas bloqueantes **antes** de implementar.
 
 ## 5. Plan
 

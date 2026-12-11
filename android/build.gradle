@@ -4,6 +4,8 @@ buildscript {
     
     repositories {
         google()
+        // Mirror de Maven Central en Google: evita el 429 de repo.maven.apache.org en los runners de Actions
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
     dependencies {
@@ -20,6 +22,8 @@ apply from: "variables.gradle"
 allprojects {
     repositories {
         google()
+        // Mismo mirror para las dependencias de los módulos (se consulta antes que mavenCentral)
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
         maven { url 'https://jitpack.io' }
     }

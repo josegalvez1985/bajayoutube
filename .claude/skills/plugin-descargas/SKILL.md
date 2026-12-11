@@ -1,49 +1,46 @@
 ---
-name: servidor-descargas
-description: Convenciones del servidor de descargas de bajá — server/server.js (Node 24, módulo http, yt-dlp con spawn), rutas /info y /download, formatos, errores, variables de entorno, Dockerfile y render.yaml, y el contrato con src/api.js. Usar al crear o modificar el servidor, cambiar formatos o argumentos de yt-dlp, o diagnosticar fallas de extracción de YouTube.
+name: plugin-descargas
+description: Convenciones del plugin nativo Downloader de bajarYoutube — DownloaderPlugin.java y DownloaderImpl.java (NewPipeExtractor, OkHttp, MediaMuxer), el contrato con src/api.js, los ids de formato, el guardado en Descargas (Android 10+ y Android 9) y las variantes standard/fire. Usar al crear o modificar el plugin, cambiar formatos o diagnosticar fallas de extracción o descarga de YouTube.
 ---
 
-# Servidor de descargas
+# Plugin de descargas (Android)
+
+La extracción y la descarga corren en el teléfono, sin servidor. (`server/`, `render.yaml` y `deploy.yml` son de la versión anterior; la app no los usa.)
 
 ## Estructura
 
 | Qué | Dónde |
 | --- | --- |
-| Servidor HTTP (sin dependencias npm) | `server/server.js` |
-| Imagen Docker: Node 24 slim + ffmpeg + binario `yt-dlp_linux`; `yt-dlp -U` al arrancar | `server/Dockerfile` |
-| Servicio en Render (`bajayoutube-api`, plan free, health `/health`) | `render.yaml` |
-| Cliente en la web (`getVideoInfo`, `downloadFormat`, `DEMO_FORMATS`) | `src/api.js` |
+| Plugin Capacitor `Downloader`: getInfo, download, cancel, unión y guardado | `android/app/src/main/java/com/bajayoutube/app/DownloaderPlugin.java` |
+| Pedidos HTTP de NewPipeExtractor (OkHttp, User-Agent de escritorio) | `android/app/src/main/java/com/bajayoutube/app/DownloaderImpl.java` |
+| Dependencias (NewPipeExtractor, OkHttp) y variantes `standard` / `fire` | `android/app/build.gradle` |
+| minSdk base (28) que también usan las librerías de Capacitor | `android/variables.gradle` |
+| Permisos (INTERNET, WRITE_EXTERNAL_STORAGE con `maxSdkVersion="28"`) | `android/app/src/main/AndroidManifest.xml` |
+| Cliente en la web | `src/api.js` |
 
-## Rutas
+## Contrato con `src/api.js`
 
-| Ruta | Qué hace |
+| Llamada | Respuesta |
 | --- | --- |
-| `/` | Redirige (302) a la página de GitHub Pages |
-| `/health` | `ok` para el health check de Render |
-| `/info?id=<11 chars>` | Corre `yt-dlp -J` y devuelve id, título, autor, miniatura y formatos agrupados por altura (`HEIGHTS`) con tamaño estimado y recomendado (≤ 1080 y `mp3-192`) |
-| `/download?id=…&format=…` | Baja a una carpeta temporal, manda el archivo con `Content-Length` y `Content-Disposition` (`filename*`) y borra la carpeta |
+| `getInfo({ id })` | `{ id, title, author, thumbnail, formats: [{ id, kind: 'video'\|'audio', container, quality, note, size, recommended? }] }` |
+| `download({ id, format, downloadId })` | `{ name, size, uri }` cuando el archivo quedó en Descargas/bajarYoutube |
+| Evento `progress` | `{ downloadId, loaded, total }` |
+| `cancel({ downloadId })` | `download` rechaza con `code === 'CANCELLED'` |
 
-Ids de formato (`FORMAT_RE`): `mp4|webm-<2160…144>`, `mp3-320|192|128`, `m4a-128`, `opus-160`. Si se agrega uno, actualizar a la vez `FORMAT_RE`, `info()`, `download()` y `DEMO_FORMATS` en `src/api.js`.
+Errores: la promesa rechaza con el mensaje ya en español (`errorMessage()`); la web lo muestra tal cual. Fuera de la app no hay plugin: `getVideoInfo` avisa que hay que instalar el APK.
 
-## Variables de entorno
-
-| Variable | Para qué |
-| --- | --- |
-| `PORT` | Puerto (Render lo fija) |
-| `ALLOWED_ORIGIN` | Origen permitido por CORS: `https://josegalvez1985.github.io` (sin barra) |
-| `COOKIES_FILE` | Opcional: cookies.txt de YouTube como Secret File (`/etc/secrets/cookies.txt`); se copia a un temporal porque `/etc/secrets` es de solo lectura |
-| `FFMPEG` | Opcional: ruta de ffmpeg (`--ffmpeg-location`) |
-| `YTDLP` | Opcional: ruta de yt-dlp; sirve para probar con un yt-dlp simulado |
+Ids de formato: `mp4|webm-<2160|1440|1080|720|480|360|240|144>`, `m4a-128`, `opus-160`. Si se agrega uno, tocar a la vez `getInfo` y `download` (y `FormatPicker.jsx` si cambia la forma).
 
 ## Reglas
 
-- `spawn` con array de argumentos, nunca shell. Validar `id` (`ID_RE`) y `format` (`FORMAT_RE`) antes de llamar a yt-dlp.
-- Argumentos base: `--no-playlist --js-runtimes node`. Calidad con `-S res:<q>` (toma el lado menor, así los videos verticales funcionan).
-- Errores siempre JSON `{ error }` en español, clasificados en `ytError`: bot → 503, 429/captcha/IP bloqueada → 503, privado o con edad → 403, formato no disponible → 422, no disponible → 404, resto → 502 con `detail` (`[yt-dlp <versión>]` + primeros 2000 caracteres) para diagnosticar.
-- Temporales en `os.tmpdir()`, borrados en `finally`; si el cliente corta (`res.on('close')`), matar yt-dlp.
-- CORS: `Access-Control-Expose-Headers` incluye `Content-Length` y `Content-Disposition`; `OPTIONS` responde 204.
-- Sin dependencias npm. Sin secretos en el repo.
+- Recomendado: la primera calidad ≤ 1080 de cada contenedor y `m4a-128`.
+- Descarga en bloques de 10 MB (`CHUNK`, parámetro `range=`): YouTube frena los pedidos largos.
+- Video y audio separados → `mux()` con MediaMuxer, sin recodificar. El m4a se reempaqueta (DASH fragmentado); si falla, va tal cual. OPUS se guarda como `.webm`. No hay MP3 (haría falta recodificar).
+- Temporales en `getCacheDir()`, borrados en `finally`. Cancelar marca el `Job` y corta el `Call` de OkHttp.
+- Guardado: Android 10+ con MediaStore (`RELATIVE_PATH` Descargas/bajarYoutube, `IS_PENDING`). Android 9 (APK fire) con `saveLegacy()`: pide el permiso `storage` antes de descargar, escribe en la carpeta pública, evita nombres repetidos con " (1)" y avisa a `MediaScannerConnection`. Nombres pasados por `safeName()`.
+- Cuando YouTube rompe la extracción, lo primero es subir la versión de NewPipeExtractor en `build.gradle`; explicar el motivo de cada cambio.
+- Sin dependencias nuevas sin aprobación. Sin secretos en el repo.
 
 ## Validar
 
-`node --check server/server.js`. Para probar rutas sin YouTube: levantar el servidor con `YTDLP` apuntando a un yt-dlp simulado. **No** correr el yt-dlp ni el ffmpeg reales en esta PC ni `docker build` (no autorizado). La prueba real es contra Render después del push del usuario.
+Compilar las dos variantes (skill `validar-cambios`). La descarga real solo se prueba instalando la APK en un equipo.

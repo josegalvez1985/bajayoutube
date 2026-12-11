@@ -1,6 +1,6 @@
 ---
 name: diagnosticar-error
-description: Diagnóstico sistemático de un error en bajá — ubicar si está en el despliegue (Pages o Render), el servidor, yt-dlp/YouTube o la web — antes de corregir. Usar cuando el usuario diga "no funciona", "da error", "no descarga", "502" o pegue un mensaje de error.
+description: Diagnóstico sistemático de un error en bajarYoutube — ubicar si está en la compilación (Gradle, Actions), el plugin nativo, NewPipeExtractor/YouTube, el equipo (Android 9, Fire OS) o la pantalla — antes de corregir. Usar cuando el usuario diga "no funciona", "da error", "no descarga", "no instala" o pegue un mensaje de error.
 ---
 
 # Diagnosticar un error
@@ -9,31 +9,33 @@ Primero ubicar la capa; después corregir. Sin evidencia de la causa no se propo
 
 ## 0. ¿Qué versión corre?
 
-- Web: ¿el último workflow de Pages terminó en verde? ¿El bundle (`index-XXXX.js`) es el nuevo?
-- Servidor: ¿Render está **Live** con el último commit? Un cambio no llega sin push del usuario.
+- ¿El último "Compilar APK" terminó en verde? ¿El usuario instaló la APK de esa corrida, y la variante correcta (standard o fire)?
+- Un cambio no llega sin push del usuario y reinstalación.
 
 ## 1. Reproducir
 
-Link exacto, formato y calidad elegidos, mensaje en pantalla, error de la consola. Para el servidor: `curl -s -m 150 "https://bajayoutube-api.onrender.com/info?id=<id>"` y leer `detail` completo.
+Link exacto, formato y calidad elegidos, mensaje en pantalla, equipo y versión de Android. Con el equipo por USB: `adb logcat` muestra la excepción real.
 
 ## 2. Mapa de síntomas
 
 | Síntoma | Capa probable | Dónde mirar |
 | --- | --- | --- |
-| "No hay un servidor de descargas configurado (VITE_API_BASE)" | Build | La variable del repo no estaba al construir: revisarla y volver a correr el workflow |
-| `{"error":"No existe esa ruta."}` (404) | Servidor | Ruta mal escrita; `/` redirige a Pages |
-| El primer pedido tarda ~1 min o se corta | Render free | Servicio dormido: reintentar |
-| 502 "No se pudo procesar el video" con `Failed to extract any player response` en `detail` | yt-dlp / YouTube | Leer las advertencias del `detail`: IP de datacenter bloqueada (cookies), yt-dlp viejo (redeploy), runtime JS (`--js-runtimes node`) o timeouts de red |
-| 503 "not a bot" | YouTube | IP de Render marcada: cookies.txt como Secret File + `COOKIES_FILE` (no garantizado) |
-| 503 "YouTube está limitando al servidor" | 429 / captcha | Esperar; cookies |
-| 403 privado o con edad | Video | Restricción del video; con edad necesita cookies |
-| 422 formato no disponible | Selector | Calidad que el video no tiene: revisar `info()` y `-S res:` |
-| Error de CORS en la consola | Servidor | `ALLOWED_ORIGIN` debe ser exactamente `https://josegalvez1985.github.io` |
-| La descarga no muestra % | Contrato | Falta `Content-Length` o no está en `Access-Control-Expose-Headers` |
-| La pestaña se cuelga con videos largos o 4K | Navegador | El archivo se arma como Blob en memoria |
-| Dice "Descargado" pero no hay archivo | Web | Revisar `downloadFormat` en `src/api.js` (no debe quedar ninguna simulación) |
-| "No artifacts named github-pages" | CI | `upload-pages-artifact` y `deploy-pages` en la misma versión (v5) |
-| Página en blanco o assets 404 en Pages | Build | `base: './'` en `vite.config.js` |
+| "bajarYoutube funciona como app de Android…" | Pantalla | Se abrió en un navegador, no en la app |
+| "Ese enlace no es de un video de YouTube…" | Pantalla | `parseVideoId` en `src/youtube.js` |
+| "YouTube pidió una verificación…" | YouTube | ReCaptcha / "not a bot": esperar o cambiar de red |
+| "No se pudo procesar el video…" con todos los videos | NewPipeExtractor | YouTube cambió: subir la versión en `android/app/build.gradle`; `adb logcat` para la causa |
+| "El video es privado." / "…restricción de edad." | Video | Restricción del video |
+| "El video no está disponible…" | Video | Eliminado o bloqueado en la región |
+| "Ese formato no está disponible…" | Plugin | Calidad que el video no tiene: `pickVideo` / `bestAudio` |
+| "No hay conexión…" | Red | `IOException`: internet del equipo |
+| La descarga no muestra % | Plugin | Evento `progress` sin `total` y `format.size` en 0 (`streamSize`) |
+| "Sin permiso para guardar en Descargas…" | Android 9 | Permiso de almacenamiento negado: activarlo en Configuración |
+| La APK no instala en una Fire ("error al analizar el paquete") | Variante | Fire OS 7 = Android 9: usar la APK fire |
+| La app abre en blanco en una Fire | WebView | WebView de Amazon viejo: actualizarlo desde la Appstore |
+| WEBM falla en Android 9 | MediaMuxer | Unión WEBM en Android 9: bajar en MP4 |
+| `minSdkVersion 28 cannot be smaller than version 29 declared in library [:capacitor-android]` | Build | `minSdkVersion` de `android/variables.gradle` tiene que ser 28; `standard` fija 29 en su flavor |
+| La APK no tiene la pantalla nueva | Build | Faltó `npm run build` + `npx cap sync android` antes de Gradle |
+| No aparece un artefacto en Actions | CI | Rutas de `upload-artifact` en `build-apk.yml` vs. `outputs/apk/{standard,fire}/debug/` |
 | "Found another Vite serve process" | Local | Ya hay un `npm run dev` corriendo en el proyecto |
 | Acentos rotos (á → Ã¡) en un archivo | Edición | Se usó `Get-Content`/`Set-Content` de PowerShell 5.1 sobre UTF-8: no hacerlo |
 
