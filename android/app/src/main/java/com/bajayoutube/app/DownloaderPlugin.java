@@ -1,12 +1,15 @@
 package com.bajayoutube.app;
 
+import android.Manifest;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaMuxer;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.MediaStore;
@@ -16,8 +19,11 @@ import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -63,7 +69,10 @@ import org.schabi.newpipe.extractor.stream.VideoStream;
  * Contrato con la web: getInfo({ id }), download({ id, format, downloadId }), cancel({ downloadId })
  * y el evento "progress" { downloadId, loaded, total }.
  */
-@CapacitorPlugin(name = "Downloader")
+@CapacitorPlugin(
+        name = "Downloader",
+        permissions = @Permission(strings = {Manifest.permission.WRITE_EXTERNAL_STORAGE}, alias = "storage")
+)
 public class DownloaderPlugin extends Plugin {
 
     private static final int[] HEIGHTS = {2160, 1440, 1080, 720, 480, 360, 240, 144};
@@ -293,6 +302,11 @@ public class DownloaderPlugin extends Plugin {
             call.reject("Ese formato no está disponible para este video. Probá con otra calidad.");
             return;
         }
+        // Android 9 (Fire OS 7): sin MediaStore.Downloads hace falta el permiso de almacenamiento.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && getPermissionState("storage") != PermissionState.GRANTED) {
+            requestPermissionForAlias("storage", call, "storagePermission");
+            return;
+        }
         final String key = String.valueOf(downloadId);
         final Job job = new Job();
         jobs.put(key, job);
@@ -378,6 +392,15 @@ public class DownloaderPlugin extends Plugin {
                 jobs.remove(key);
             }
         });
+    }
+
+    @PermissionCallback
+    private void storagePermission(PluginCall call) {
+        if (getPermissionState("storage") == PermissionState.GRANTED) {
+            download(call);
+        } else {
+            call.reject("Sin permiso para guardar en Descargas. Activalo en Ajustes > Apps > bajarYoutube > Permisos.");
+        }
     }
 
     @PluginMethod
@@ -558,6 +581,7 @@ public class DownloaderPlugin extends Plugin {
         String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
         if (mime == null) mime = "application/octet-stream";
         final String fallbackName = safeName(title) + "." + ext;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return saveLegacy(job, file, safeName(title), ext, mime);
         final ContentResolver resolver = getContext().getContentResolver();
         final ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, fallbackName);
@@ -598,6 +622,38 @@ public class DownloaderPlugin extends Plugin {
             return ret;
         } finally {
             if (!ok) resolver.delete(uri, null, null);
+        }
+    }
+
+    // Android 9: se escribe directo en Descargas/bajarYoutube y se avisa al escáner de medios.
+    @SuppressWarnings("deprecation")
+    private JSObject saveLegacy(Job job, File file, String base, String ext, String mime) throws Exception {
+        final File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "bajarYoutube");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("No se pudo crear la carpeta");
+        File dest = new File(dir, base + "." + ext);
+        for (int i = 1; dest.exists(); i++) dest = new File(dir, base + " (" + i + ")." + ext);
+
+        boolean ok = false;
+        try {
+            try (OutputStream os = new FileOutputStream(dest); InputStream is = new FileInputStream(file)) {
+                final byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = is.read(buf)) > 0) {
+                    checkCancelled(job);
+                    os.write(buf, 0, n);
+                }
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+            MediaScannerConnection.scanFile(getContext(), new String[]{dest.getAbsolutePath()}, new String[]{mime}, null);
+            final JSObject ret = new JSObject();
+            ret.put("name", dest.getName());
+            ret.put("size", file.length());
+            ret.put("uri", Uri.fromFile(dest).toString());
+            ok = true;
+            return ret;
+        } finally {
+            if (!ok) dest.delete();
         }
     }
 

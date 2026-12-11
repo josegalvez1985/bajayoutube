@@ -16,6 +16,17 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // standard: Android 10+. fire: tablets Amazon Fire con Fire OS 7 (Android 9).
+    flavorDimensions = ["device"]
+    productFlavors {
+        standard {
+            dimension "device"
+            minSdkVersion 29
+        }
+        fire {
+            dimension "device"
+        }
+    }
     compileOptions {
         coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_17

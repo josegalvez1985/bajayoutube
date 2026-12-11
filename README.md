@@ -1,102 +1,95 @@
-# bajá
+# bajarYoutube
 
-Pegás un enlace de YouTube y bajás el video o solo el audio, en el formato y la calidad que elijas.
+App de Android: pegás un enlace de YouTube y bajás el video o solo el audio, en el formato y la calidad que elijas. El archivo queda en **Descargas/bajarYoutube**.
 
-- **Página:** https://josegalvez1985.github.io/bajayoutube/ (GitHub Pages)
-- **Servidor de descargas:** https://bajayoutube-api.onrender.com (Render, plan gratis)
+Todo pasa en el teléfono, sin servidor: la app lee el video con [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) y lo baja directo de YouTube.
+
+## Las dos APK
+
+| APK | Para | Android mínimo |
+| --- | --- | --- |
+| `bajayoutube-apk` (`app-standard-debug.apk`) | Celulares y tablets en general | Android 10 |
+| `bajayoutube-fire-apk` (`app-fire-debug.apk`) | Tablets Amazon Fire con Fire OS 7 (2019-2020) | Android 9 |
+
+Las dos usan el mismo paquete (`com.bajayoutube.app`): una reemplaza a la otra si se instalan en el mismo equipo. Las tablets Fire con Fire OS 8 o más nuevo (2021 en adelante) pueden usar cualquiera de las dos.
+
+La APK fire existe porque Android 9 no tiene la carpeta de Descargas compartida que usa Android 10 (MediaStore): ahí la app pide permiso de almacenamiento en la primera descarga y guarda el archivo directo en la carpeta. (11/12/2026)
+
+### Bajar e instalar
+
+1. En GitHub: **Actions > Compilar APK**, la última corrida en verde, sección **Artifacts**. Solo queda el APK de la última corrida.
+2. Bajar `bajayoutube-apk` o `bajayoutube-fire-apk` (viene en un .zip) y pasar el `.apk` al equipo.
+3. Permitir la instalación:
+   - Android: aceptar "Instalar apps desconocidas" para la app con la que se abre el archivo.
+   - Amazon Fire: **Configuración > Seguridad y privacidad > Aplicaciones de fuentes desconocidas**.
+
+Son APK debug: no están firmadas para publicar en una tienda.
+
+## Formatos
+
+- **Video:** MP4 y WEBM, de 144p a 2160p (solo las calidades que ofrece cada video). Si YouTube da el video y el audio por separado, la app los une en el teléfono sin recodificar (MediaMuxer).
+- **Audio:** M4A (128 kbps) y OPUS (160 kbps, se guarda como `.webm`). No hay MP3: haría falta recodificar.
 
 ## Cómo está armado
 
-| Parte | Carpeta | Dónde corre | Qué hace |
-| --- | --- | --- | --- |
-| Página | `src/`, `index.html` | GitHub Pages | Lee el enlace, muestra el video, los formatos y las descargas. |
-| Servidor | `server/` | Render (Docker) | Usa yt-dlp y ffmpeg para leer el video y armar el archivo. |
+| Parte | Dónde | Qué hace |
+| --- | --- | --- |
+| Pantalla | `src/` (React 19 + Vite 8) | Enlace, vista previa, formato y calidad, lista de descargas. |
+| Puente | `src/api.js` | Llama al plugin nativo `Downloader` con Capacitor. |
+| Plugin nativo | `android/app/src/main/java/com/bajayoutube/app/` | `DownloaderPlugin.java` lee el video, baja, une y guarda. `DownloaderImpl.java` hace los pedidos HTTP de NewPipeExtractor con OkHttp. |
+| App Android | `android/` (Capacitor 8) | Proyecto Gradle. Variantes `standard` y `fire` en `android/app/build.gradle`. |
+| Compilación | `.github/workflows/build-apk.yml` | Compila las dos APK con cada push a `main`. |
 
-GitHub Pages solo sirve archivos estáticos y YouTube no deja bajar videos desde el navegador, por eso las descargas pasan por el servidor. La página sabe dónde está el servidor por la variable `VITE_API_BASE`.
-
-Formatos disponibles:
-
-- **Video:** MP4 y WEBM, de 144p a 2160p (solo las calidades que ofrece cada video).
-- **Audio:** MP3 (320, 192 y 128 kbps), M4A y OPUS.
+Si la pantalla se abre en un navegador (fuera de la app), no hay plugin: muestra "Instalá el APK para bajar videos".
 
 ## Trabajar en local
 
-Requisitos: Node 24.
+Requisitos: Node 24, JDK 21 y el SDK de Android (variable `ANDROID_HOME`).
 
 ```
 npm install
 npm run dev
 ```
 
-Abre en http://localhost:5173. Para que las descargas funcionen en local, creá un archivo `.env` en la raíz:
+`npm run dev` abre la pantalla en http://localhost:5173, útil para diseño; buscar un video ahí da el aviso de instalar el APK.
+
+Para compilar las APK:
 
 ```
-VITE_API_BASE=https://bajayoutube-api.onrender.com
+npm run build
+npx cap sync android
+cd android
+./gradlew assembleStandardDebug assembleFireDebug
 ```
 
-Sin `.env`, la página busca videos y muestra título y miniatura, pero al bajar muestra "No se descargó".
+Quedan en `android/app/build/outputs/apk/standard/debug/` y `android/app/build/outputs/apk/fire/debug/`. Con el equipo conectado por USB y la depuración activada: `adb install -r <archivo.apk>`.
 
-`npm run build` genera la versión final en `dist/`.
+## Página web y servidor (versión anterior)
 
-## Publicar la página (GitHub Pages)
+Antes de la app, bajá era una página en GitHub Pages con un servidor en Render (yt-dlp). Todavía están en el repo y se siguen publicando con cada push a `main`, pero la app no los usa:
 
-Se publica sola con cada push a `main`, usando `.github/workflows/deploy.yml`.
-
-Configuración (una sola vez):
-
-1. **Settings > Pages > Source:** GitHub Actions.
-2. **Settings > Secrets and variables > Actions > Variables:** crear `VITE_API_BASE` con la dirección del servidor, sin `/` al final.
-
-Si cambiás `VITE_API_BASE`, volvé a correr la publicación desde **Actions > Publicar en GitHub Pages > Run workflow**: la variable se lee al construir, no al abrir la página.
-
-## Publicar el servidor (Render)
-
-Se configura con `render.yaml` (Blueprint) y se actualiza solo con cada push a `main`.
-
-Primera vez:
-
-1. En render.com, **New > Blueprint** y elegir el repositorio `bajayoutube`.
-2. Confirmar que el servicio `bajayoutube-api` diga plan **Free** y tocar **Deploy Blueprint**.
-3. Cuando quede en **Live**, abrir `https://bajayoutube-api.onrender.com/health`: tiene que responder `ok`.
-
-Rutas del servidor:
-
-| Ruta | Respuesta |
-| --- | --- |
-| `/` | Redirige a la página. |
-| `/health` | `ok` si el servidor está activo. |
-| `/info?id=VIDEO_ID` | Título, autor, miniatura y formatos disponibles (JSON). |
-| `/download?id=VIDEO_ID&format=FORMAT_ID` | El archivo. |
-
-Variables de entorno del servidor:
-
-| Variable | Para qué |
-| --- | --- |
-| `ALLOWED_ORIGIN` | Dominio que puede usar el servidor. Ya viene en `render.yaml`: `https://josegalvez1985.github.io`. |
-| `COOKIES_FILE` | Ruta a un `cookies.txt` de YouTube, si YouTube bloquea al servidor (ver abajo). |
+- `.github/workflows/deploy.yml` publica la pantalla en https://josegalvez1985.github.io/bajayoutube/, que hoy solo muestra el aviso de instalar el APK.
+- `server/`, `render.yaml`: el servidor `bajayoutube-api` en Render.
 
 ## Problemas comunes
 
-**Abrir la dirección del servidor da 404 o redirige.**
-Es normal: el servidor no tiene página propia. La página está en GitHub Pages.
+**"YouTube pidió una verificación. Probá de nuevo más tarde."**
+YouTube marcó la conexión como sospechosa. Esperar un rato o cambiar de red (wifi ↔ datos).
 
-**La primera búsqueda tarda casi un minuto.**
-En el plan gratis, Render apaga el servidor tras 15 minutos sin uso y lo vuelve a prender con el primer pedido.
+**"No se pudo procesar el video" con todos los videos.**
+Probablemente YouTube cambió algo y NewPipeExtractor quedó viejo. Subir la versión de `com.github.TeamNewPipe:NewPipeExtractor` en `android/app/build.gradle` a la última de https://github.com/TeamNewPipe/NewPipeExtractor/releases y volver a compilar. Con el teléfono por USB, la causa exacta aparece en `adb logcat`.
 
-**"YouTube bloqueó al servidor" o error 502 al buscar un video.**
-YouTube suele bloquear servidores en la nube. Para ver la causa exacta: Render > **bajayoutube-api** > **Logs**, líneas que empiezan con `ERROR:`. Si es el bloqueo:
+**"Sin permiso para guardar en Descargas" (APK fire).**
+Se negó el permiso de almacenamiento. Activarlo en **Configuración > Aplicaciones > bajarYoutube > Permisos**.
 
-1. Exportar las cookies de YouTube desde el navegador en formato `cookies.txt` (con una extensión como "Get cookies.txt LOCALLY"), con una sesión iniciada en YouTube.
-2. En Render > **bajayoutube-api** > **Environment** > **Secret Files**, subirlo con el nombre `cookies.txt`.
-3. Agregar la variable `COOKIES_FILE` = `/etc/secrets/cookies.txt` y guardar (Render vuelve a desplegar).
+**La APK no se instala en una tablet Fire ("error al analizar el paquete").**
+La tablet tiene Fire OS 7 (Android 9): usar la APK fire.
 
-Si en los logs aparece `no such option: --js-runtimes`, borrar `'--js-runtimes', 'node'` de `baseArgs` en `server/server.js` y hacer push.
+**La app abre en blanco en una tablet Fire.**
+El navegador interno (WebView de Amazon) puede estar viejo. Actualizarlo desde la Appstore de Amazon.
 
-**"No se descargó: No hay un servidor de descargas configurado".**
-Falta `VITE_API_BASE` en la publicación. Crearla (ver arriba) y volver a correr el workflow.
+**WEBM falla en Android 9.**
+Unir video y audio en WEBM puede no andar en Android 9. Bajar en MP4.
 
-**La publicación de GitHub Pages falla con "No artifacts named github-pages".**
-`upload-pages-artifact` y `deploy-pages` tienen que ir en versiones compatibles; en `deploy.yml` están las dos en v5.
-
-**Videos en 4K que fallan o tardan mucho.**
-El plan gratis de Render tiene poca memoria y disco; probá con 1080p o menos.
+**Videos en 4K que tardan mucho.**
+YouTube limita la velocidad: la app baja en bloques de 10 MB para no quedar frenada, pero un 4K largo igual puede tardar. Probar con 1080p o menos.

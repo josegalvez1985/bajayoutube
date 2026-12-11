@@ -47,14 +47,22 @@ jobs:
       - name: Grant execute permission to gradlew
         run: chmod +x android/gradlew
 
-      - name: Build debug APK
-        run: cd android && ./gradlew assembleDebug
+      # Dos variantes: standard (Android 10+) y fire (Amazon Fire con Fire OS 7 / Android 9).
+      - name: Build debug APKs
+        run: cd android && ./gradlew assembleStandardDebug assembleFireDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v5
         with:
           name: bajayoutube-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/standard/debug/app-standard-debug.apk
+          if-no-files-found: error
+
+      - name: Upload APK Amazon Fire
+        uses: actions/upload-artifact@v5
+        with:
+          name: bajayoutube-fire-apk
+          path: android/app/build/outputs/apk/fire/debug/app-fire-debug.apk
           if-no-files-found: error
 
       # Deja solo el APK de esta corrida: borra los de corridas anteriores.
@@ -68,7 +76,7 @@ jobs:
               per_page: 100,
             });
             for (const a of artifacts) {
-              if (a.name === "bajayoutube-apk" && a.workflow_run?.id !== context.runId) {
+              if (["bajayoutube-apk", "bajayoutube-fire-apk"].includes(a.name) && a.workflow_run?.id !== context.runId) {
                 await github.rest.actions.deleteArtifact({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
