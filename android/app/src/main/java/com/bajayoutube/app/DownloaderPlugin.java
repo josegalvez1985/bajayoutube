@@ -1,7 +1,10 @@
 package com.bajayoutube.app;
 
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.media.MediaCodec;
@@ -13,6 +16,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.MediaStore;
+import android.util.Log;
 import android.webkit.MimeTypeMap;
 
 import com.getcapacitor.JSArray;
@@ -68,6 +72,7 @@ import org.schabi.newpipe.extractor.stream.VideoStream;
  * Extracción (NewPipeExtractor) y descarga de YouTube en el propio teléfono, sin servidor.
  * Contrato con la web: getInfo({ id }), download({ id, format, downloadId }), cancel({ downloadId })
  * y el evento "progress" { downloadId, loaded, total }.
+ * readClipboard(): lee el portapapeles nativo porque el WebView de Fire OS deniega navigator.clipboard.readText.
  */
 @CapacitorPlugin(
         name = "Downloader",
@@ -166,6 +171,7 @@ public class DownloaderPlugin extends Plugin {
                 ret.put("formats", formats);
                 call.resolve(ret);
             } catch (Throwable e) {
+                Log.e("bajarYoutube", "getInfo falló", e);
                 call.reject(errorMessage(e));
             }
         });
@@ -384,7 +390,10 @@ public class DownloaderPlugin extends Plugin {
                 call.reject("Cancelado", "CANCELLED");
             } catch (Throwable e) {
                 if (job.cancelled) call.reject("Cancelado", "CANCELLED");
-                else call.reject(errorMessage(e));
+                else {
+                    Log.e("bajarYoutube", "download falló", e);
+                    call.reject(errorMessage(e));
+                }
             } finally {
                 for (final File f : new File[]{tmpVideo, tmpAudio, tmpOut}) {
                     if (f != null) f.delete();
@@ -412,6 +421,27 @@ public class DownloaderPlugin extends Plugin {
             if (c != null) c.cancel();
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void readClipboard(final PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                final ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                String text = "";
+                final ClipData clip = cm == null ? null : cm.getPrimaryClip();
+                if (clip != null && clip.getItemCount() > 0) {
+                    final CharSequence cs = clip.getItemAt(0).coerceToText(getContext());
+                    if (cs != null) text = cs.toString();
+                }
+                final JSObject res = new JSObject();
+                res.put("text", text);
+                call.resolve(res);
+            } catch (Exception e) {
+                Log.e("bajarYoutube", "readClipboard falló", e);
+                call.reject("No se pudo leer el portapapeles.");
+            }
+        });
     }
 
     private static boolean isKnownHeight(int h) {
@@ -672,6 +702,13 @@ public class DownloaderPlugin extends Plugin {
         if (has(e, ReCaptchaException.class) || has(e, SignInConfirmNotBotException.class)) {
             return "YouTube pidió una verificación. Probá de nuevo más tarde.";
         }
+        // NewPipeExtractor 0.27.1: videos "para chicos" devuelven UNPLAYABLE aunque son públicos (PR #1597/#1600).
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t.getClass() == ContentNotAvailableException.class
+                    && t.getMessage() != null && t.getMessage().contains("UNPLAYABLE")) {
+                return "YouTube no deja bajar este video por ahora. Pasa con algunos videos para chicos; probá con otro.";
+            }
+        }
         if (has(e, ContentNotAvailableException.class)) {
             return "El video no está disponible. Puede haber sido eliminado.";
         }
@@ -679,6 +716,12 @@ public class DownloaderPlugin extends Plugin {
             return "Ese formato no está disponible para este video. Probá con otra calidad.";
         }
         if (e instanceof IOException) return "No hay conexión. Revisá internet y probá de nuevo.";
-        return "No se pudo procesar el video. Probá de nuevo en un rato.";
+        // Sin USB no hay logcat: se agrega la causa más profunda para poder reportar el error real.
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+        String msg = root.getMessage() != null ? root.getMessage().replace('\n', ' ') : "";
+        if (msg.length() > 150) msg = msg.substring(0, 150);
+        return "No se pudo procesar el video. Probá de nuevo en un rato. (Detalle: "
+                + root.getClass().getSimpleName() + ": " + msg + ")";
     }
 }

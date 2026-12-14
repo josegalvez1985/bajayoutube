@@ -24,7 +24,7 @@ description: Cómo se publica bajarYoutube (push a main → workflow "Compilar A
 
 1. Workflow "Compilar APK" en verde (`gh run list --limit 5` si `gh` está autenticado; si no, pestaña Actions).
 2. La corrida tiene los dos artefactos y no quedan los viejos.
-3. Instalar: bajar el .zip del artefacto, pasar el `.apk` al equipo y permitir "Instalar apps desconocidas" (Fire: **Configuración > Seguridad y privacidad > Aplicaciones de fuentes desconocidas**). Con USB: `adb install -r <archivo.apk>`.
+3. Instalar: bajar el .zip del artefacto, pasar el `.apk` al equipo y permitir "Instalar apps desconocidas" (Fire: **Configuración > Seguridad y privacidad > Aplicaciones de fuentes desconocidas**). Con USB: `adb install -r <archivo.apk>`; si da `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (firma distinta a la de Actions), desinstalar primero: se borran los datos de la app (14/12/2026).
 4. Prueba real: buscar un video y bajar un video y un audio.
 
 ## Volver atrás

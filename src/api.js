@@ -7,6 +7,7 @@
 //     -> { name, size, uri } cuando el archivo quedó en Descargas/bajarYoutube
 //   Downloader.addListener('progress', ({ downloadId, loaded, total }) => …)
 //   Downloader.cancel({ downloadId })  -> download rechaza con code === 'CANCELLED'
+//   readClipboard()  -> string. Lee el portapapeles por el plugin nativo (en el WebView de Fire OS navigator.clipboard.readText es denegado); fuera de la app usa navigator.clipboard como respaldo.
 //   Errores: la promesa rechaza con err.message ya en español.
 //
 // Fuera de la app (navegador) no hay plugin y getVideoInfo avisa que hay que instalar el APK.
@@ -20,6 +21,15 @@ export async function getVideoInfo(id) {
     throw new Error('bajarYoutube funciona como app de Android. Instalá el APK para bajar videos.')
   }
   return Downloader.getInfo({ id })
+}
+
+// Lee el portapapeles. En la app usa el plugin (el WebView de Fire OS lo bloquea); en el navegador, la API web.
+export async function readClipboard() {
+  if (Capacitor.isNativePlatform()) {
+    const { text } = await Downloader.readClipboard()
+    return text || ''
+  }
+  return navigator.clipboard.readText()
 }
 
 export async function downloadFormat(video, format, { signal, onProgress }) {

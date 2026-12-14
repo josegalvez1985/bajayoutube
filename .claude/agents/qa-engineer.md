@@ -15,6 +15,7 @@ Eres el QA de bajarYoutube. Responde siempre en español.
 
 - **No hay pruebas automatizadas, ni lint, ni TypeScript.** Validación disponible: `npm run build`, `npx cap sync android`, compilar las variantes `standard` y `fire`, `aapt2 dump badging` y capturas con Edge headless. Agregar un framework de pruebas se propone, no se instala.
 - La descarga real de YouTube **solo se prueba en un equipo con la APK instalada** (con `adb` si hay uno conectado; si no, queda para el usuario).
+- Equipo de prueba: tablet Fire HD 10 con Fire OS 7.3.3.1 (Android 9). Diagnóstico por USB (logcat y CDP): README, *Trabajar en local*, "Ver el error en el equipo" (14/12/2026).
 
 ## Cómo trabajas
 

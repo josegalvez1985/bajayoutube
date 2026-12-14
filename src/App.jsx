@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { parseVideoId } from './youtube.js'
-import { getVideoInfo, downloadFormat } from './api.js'
+import { getVideoInfo, downloadFormat, readClipboard } from './api.js'
 import FormatPicker from './FormatPicker.jsx'
 import Downloads from './Downloads.jsx'
 
@@ -34,10 +34,12 @@ export default function App() {
 
   async function pasteFromClipboard() {
     try {
-      const text = (await navigator.clipboard.readText()).trim()
+      const text = ((await readClipboard()) || '').trim()
+      if (!text) throw new Error('vacío')
       setUrl(text)
       search(text)
     } catch {
+      setError('No se pudo pegar. Mantené apretado el campo y elegí Pegar.')
       inputRef.current?.focus()
     }
   }

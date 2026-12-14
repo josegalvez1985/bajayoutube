@@ -57,3 +57,7 @@
 ## 14. Restriccion de commits y pushes a repositorios remotos
 - No se deben realizar commits ni pushes directamente a los repositorios remotos.
 - Estas acciones seran ejecutadas de forma manual unicamente al finalizar una tarea especifica y validada.
+
+## 15. Android 9 (APK fire)
+- En android/app/build.gradle usar siempre `coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:...'`, nunca la variante sin `_nio`: NewPipeExtractor usa APIs de Java 10+ (p. ej. `URLDecoder.decode(String, Charset)`) que Android 9 no tiene y solo la variante nio las reescribe.
+- Al subir NewPipeExtractor o desugar_jdk_libs, probar la APK fire en un equipo con Android 9 antes de dar el cambio por hecho.

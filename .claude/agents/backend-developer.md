@@ -23,7 +23,8 @@ Eres un desarrollador Android senior (Java) en **bajarYoutube**. Responde siempr
 
 ## Reglas
 
-- Todo error termina en un mensaje en español vía `errorMessage()`; nada de trazas hacia la web.
+- Todo error termina en un mensaje en español vía `errorMessage()`; nada de trazas hacia la web. El genérico agrega `(Detalle: Clase: mensaje)` de la causa raíz; `Log.e` con el tag `bajarYoutube` en `getInfo` y `download`.
+- `coreLibraryDesugaring` siempre `desugar_jdk_libs_nio` (ver `plugin-descargas`).
 - Temporales en `getCacheDir()`, borrados en `finally`; cancelar corta el `Call` de OkHttp.
 - Toda API de Android 10+ va protegida con `Build.VERSION.SDK_INT` y con alternativa para Android 9 (la APK fire).
 - Nombres de archivo siempre por `safeName()`.

@@ -24,6 +24,11 @@ Link exacto, formato y calidad elegidos, mensaje en pantalla, equipo y versión 
 | "Ese enlace no es de un video de YouTube…" | Pantalla | `parseVideoId` en `src/youtube.js` |
 | "YouTube pidió una verificación…" | YouTube | ReCaptcha / "not a bot": esperar o cambiar de red |
 | "No se pudo procesar el video…" con todos los videos | NewPipeExtractor | YouTube cambió: subir la versión en `android/app/build.gradle`; `adb logcat` para la causa |
+| "YouTube no deja bajar este video por ahora…" | NewPipeExtractor | Video "para chicos" (`UNPLAYABLE`) con v0.27.1: esperar release con PR #1597/#1600; no usar forks (14/12/2026) |
+| "No se pudo procesar el video… (Detalle: Clase: mensaje)" | Según `Clase` | Leer el Detalle; `adb logcat -s bajarYoutube` para el stack (14/12/2026) |
+| "No se pudo pegar…" | Pantalla / WebView | WebView de Amazon bloquea `navigator.clipboard`: revisar `readClipboard()` del plugin (14/12/2026) |
+| `NoSuchMethodError` con cualquier enlace (APK fire) | Build | Desugaring: `coreLibraryDesugaring` tiene que ser `desugar_jdk_libs_nio` (14/12/2026) |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` al instalar | Firma | APK de la PC vs. la de Actions: desinstalar primero (se borran datos) (14/12/2026) |
 | "El video es privado." / "…restricción de edad." | Video | Restricción del video |
 | "El video no está disponible…" | Video | Eliminado o bloqueado en la región |
 | "Ese formato no está disponible…" | Plugin | Calidad que el video no tiene: `pickVideo` / `bestAudio` |

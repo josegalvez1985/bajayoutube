@@ -26,8 +26,9 @@ La extracción y la descarga corren en el teléfono, sin servidor. (`server/`, `
 | `download({ id, format, downloadId })` | `{ name, size, uri }` cuando el archivo quedó en Descargas/bajarYoutube |
 | Evento `progress` | `{ downloadId, loaded, total }` |
 | `cancel({ downloadId })` | `download` rechaza con `code === 'CANCELLED'` |
+| `readClipboard()` | `{ text }` (`""` si está vacío); rechaza con "No se pudo leer el portapapeles." |
 
-Errores: la promesa rechaza con el mensaje ya en español (`errorMessage()`); la web lo muestra tal cual. Fuera de la app no hay plugin: `getVideoInfo` avisa que hay que instalar el APK.
+Errores: la promesa rechaza con el mensaje ya en español (`errorMessage()`); la web lo muestra tal cual. El genérico lleva `(Detalle: Clase: mensaje)` con la causa de fondo (14/12/2026). Fuera de la app no hay plugin: `getVideoInfo` avisa que hay que instalar el APK.
 
 Ids de formato: `mp4|webm-<2160|1440|1080|720|480|360|240|144>`, `m4a-128`, `opus-160`. Si se agrega uno, tocar a la vez `getInfo` y `download` (y `FormatPicker.jsx` si cambia la forma).
 
@@ -39,6 +40,8 @@ Ids de formato: `mp4|webm-<2160|1440|1080|720|480|360|240|144>`, `m4a-128`, `opu
 - Temporales en `getCacheDir()`, borrados en `finally`. Cancelar marca el `Job` y corta el `Call` de OkHttp.
 - Guardado: Android 10+ con MediaStore (`RELATIVE_PATH` Descargas/bajarYoutube, `IS_PENDING`). Android 9 (APK fire) con `saveLegacy()`: pide el permiso `storage` antes de descargar, escribe en la carpeta pública, evita nombres repetidos con " (1)" y avisa a `MediaScannerConnection`. Nombres pasados por `safeName()`.
 - Cuando YouTube rompe la extracción, lo primero es subir la versión de NewPipeExtractor en `build.gradle`; explicar el motivo de cada cambio.
+- `coreLibraryDesugaring` es `desugar_jdk_libs_nio:2.1.5`. No volver a `desugar_jdk_libs` sin `_nio`: no reescribe `URLDecoder.decode(String, Charset)` y da `NoSuchMethodError` en Android 9 (14/12/2026). Al subir NewPipeExtractor, probar la APK fire en Android 9.
+- Portapapeles: la pantalla lo lee con `readClipboard()` del plugin, no con `navigator.clipboard` (el WebView de Fire OS lo bloquea; 14/12/2026).
 - Sin dependencias nuevas sin aprobación. Sin secretos en el repo.
 
 ## Validar

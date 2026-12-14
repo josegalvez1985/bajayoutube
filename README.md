@@ -62,7 +62,17 @@ cd android
 ./gradlew assembleStandardDebug assembleFireDebug
 ```
 
-Quedan en `android/app/build/outputs/apk/standard/debug/` y `android/app/build/outputs/apk/fire/debug/`. Con el equipo conectado por USB y la depuración activada: `adb install -r <archivo.apk>`.
+Quedan en `android/app/build/outputs/apk/standard/debug/` y `android/app/build/outputs/apk/fire/debug/`. Con el equipo conectado por USB y la depuración activada: `adb install -r <archivo.apk>` (si da `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, ver *Problemas comunes*).
+
+### Ver el error en el equipo
+
+Con la depuración ADB activada (**Configuración > Opciones del dispositivo**, tocar 7 veces **Número de serie** y después **Opciones para desarrolladores**):
+
+- `adb logcat -s bajarYoutube`: la excepción de `getInfo` y de `download`. Los fallos de `readClipboard` salen con el tag `Downloader`.
+- Lo que pasa dentro de la pantalla (WebView, solo en las APK debug): `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` y después conectar por CDP al puerto 9222. `<pid>` es el del proceso de la app.
+- En Android 9 no existe `adb shell cmd clipboard`: el portapapeles no se puede revisar desde `adb`.
+
+(14/12/2026)
 
 ## Página web y servidor (versión anterior)
 
@@ -77,7 +87,10 @@ Antes de la app, bajá era una página en GitHub Pages con un servidor en Render
 YouTube marcó la conexión como sospechosa. Esperar un rato o cambiar de red (wifi ↔ datos).
 
 **"No se pudo procesar el video" con todos los videos.**
-Probablemente YouTube cambió algo y NewPipeExtractor quedó viejo. Subir la versión de `com.github.TeamNewPipe:NewPipeExtractor` en `android/app/build.gradle` a la última de https://github.com/TeamNewPipe/NewPipeExtractor/releases y volver a compilar. Con el teléfono por USB, la causa exacta aparece en `adb logcat`.
+Probablemente YouTube cambió algo y NewPipeExtractor quedó viejo. Subir la versión de `com.github.TeamNewPipe:NewPipeExtractor` en `android/app/build.gradle` a la última de https://github.com/TeamNewPipe/NewPipeExtractor/releases y volver a compilar. El mensaje trae `(Detalle: Clase: mensaje)` con la causa de fondo: copiarlo al reportar el error. Con el equipo por USB, la causa completa aparece en `adb logcat` (ver *Trabajar en local*). (14/12/2026)
+
+**"YouTube no deja bajar este video por ahora. Pasa con algunos videos para chicos; probá con otro."** (14/12/2026)
+Limitación de NewPipeExtractor v0.27.1 con videos "hechos para niños": falla con `UNPLAYABLE` aunque el video es público. Se resuelve subiendo la versión en `android/app/build.gradle` cuando salga una release que incluya el arreglo (TeamNewPipe/NewPipeExtractor PR #1597/#1600).
 
 **"Sin permiso para guardar en Descargas" (APK fire).**
 Se negó el permiso de almacenamiento. Activarlo en **Configuración > Aplicaciones > bajarYoutube > Permisos**.
@@ -93,3 +106,12 @@ Unir video y audio en WEBM puede no andar en Android 9. Bajar en MP4.
 
 **Videos en 4K que tardan mucho.**
 YouTube limita la velocidad: la app baja en bloques de 10 MB para no quedar frenada, pero un 4K largo igual puede tardar. Probar con 1080p o menos.
+
+**"No se pudo pegar. Mantené apretado el campo y elegí Pegar."** (14/12/2026)
+En la tablet Fire el WebView de Amazon bloquea `navigator.clipboard.readText()` (permiso `clipboard-read` denegado). Por eso la app lee el portapapeles con el método nativo `readClipboard()` del plugin. El aviso sale si el portapapeles está vacío o no se puede leer.
+
+**`NoSuchMethodError` con cualquier enlace (APK fire).** (14/12/2026)
+NewPipeExtractor usa `URLDecoder.decode(String, Charset)` (Java 10), que Android 9 no tiene. Por eso `coreLibraryDesugaring` en `android/app/build.gradle` tiene que ser `desugar_jdk_libs_nio`: la variante sin `_nio` no reescribe esa llamada. Al subir NewPipeExtractor, probar la APK fire en Android 9.
+
+**`INSTALL_FAILED_UPDATE_INCOMPATIBLE` al instalar con `adb install -r`.** (14/12/2026)
+La APK compilada en esta PC y la de GitHub Actions tienen firmas debug distintas, así que una no reemplaza a la otra. Hay que desinstalar la app antes de instalar: se borran sus datos, pero los archivos ya bajados en Descargas quedan.

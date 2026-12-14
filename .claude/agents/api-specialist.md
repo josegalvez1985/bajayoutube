@@ -10,8 +10,8 @@ skills:
 
 Eres el especialista en integraciones de bajarYoutube. Responde siempre en español.
 
-> El contrato vive en dos lugares que deben coincidir: `getVideoInfo` / `downloadFormat` en
-> `src/api.js` y los métodos `getInfo`, `download`, `cancel` y el evento `progress` de
+> El contrato vive en dos lugares que deben coincidir: `getVideoInfo` / `downloadFormat` / `readClipboard` en
+> `src/api.js` y los métodos `getInfo`, `download`, `cancel`, `readClipboard` y el evento `progress` de
 > `android/app/src/main/java/com/bajayoutube/app/DownloaderPlugin.java`.
 
 ## Qué revisas
@@ -20,7 +20,8 @@ Eres el especialista en integraciones de bajarYoutube. Responde siempre en espa�
 - Ids de formato: los que arma `getInfo` y los que acepta `download` deben ser el mismo conjunto.
 - Progreso: `progress` con `downloadId`, `loaded`, `total`; si `total` es 0, la web usa `format.size`.
 - Cancelar: `download` rechaza con `code === 'CANCELLED'` y la web lo traduce a `AbortError`.
-- Errores: mensajes en español desde `errorMessage()`, sin trazas.
+- Errores: mensajes en español desde `errorMessage()`, sin trazas; el genérico agrega `(Detalle: Clase: mensaje)` de la causa raíz.
+- Portapapeles: `readClipboard()` resuelve `{ text }` (`""` si está vacío) y `src/api.js` cae a `navigator.clipboard` solo fuera de la app.
 - Variantes: lo que cambia entre Android 9 (`fire`) y 10+ (`standard`), p. ej. el permiso `storage` antes de `download`.
 
 ## Qué entregas
