@@ -115,6 +115,79 @@ public class DownloaderPlugin extends Plugin {
         return StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=" + id);
     }
 
+    // ---------- Fuente de streams (NewPipe o, temporal, IOS_PRODUCER) ----------
+
+    static final class Src {
+        final String url;
+        final long exact, size;
+        final boolean videoOnly;
+
+        Src(String url, long exact, long size, boolean videoOnly) {
+            this.url = url;
+            this.exact = exact;
+            this.size = size;
+            this.videoOnly = videoOnly;
+        }
+    }
+
+    abstract static class Media {
+        String title, author, thumbnail;
+        long durationSec;
+
+        abstract Src video(boolean webm, int h);
+
+        abstract Src audio(boolean m4a);
+    }
+
+    private static Src src(Stream s, long dur, boolean videoOnly) {
+        return s == null ? null : new Src(s.getContent(), exactLength(s), streamSize(s, dur), videoOnly);
+    }
+
+    private static Media mediaOf(StreamInfo info, String id) {
+        final long dur = info.getDuration();
+        final Media m = new Media() {
+            @Override
+            Src video(boolean webm, int h) {
+                final VideoStream v = pickVideo(info, webm, h);
+                return v == null ? null : src(v, dur, v.isVideoOnly());
+            }
+
+            @Override
+            Src audio(boolean m4a) {
+                return src(bestAudio(info, m4a), dur, false);
+            }
+        };
+        m.title = info.getName();
+        m.author = info.getUploaderName() != null ? info.getUploaderName() : "";
+        m.thumbnail = thumbnail(info, id);
+        m.durationSec = dur;
+        return m;
+    }
+
+    // NewPipeExtractor 0.27.1: videos "para chicos" dan ContentNotAvailableException UNPLAYABLE (PR #1597/#1600).
+    private static boolean isUnplayable(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t.getClass() == ContentNotAvailableException.class
+                    && t.getMessage() != null && t.getMessage().contains("UNPLAYABLE")) return true;
+        }
+        return false;
+    }
+
+    // TEMPORAL (borrar con IosProducerFallback cuando NewPipeExtractor traiga el arreglo #1600).
+    private Media load(String id) throws Exception {
+        try {
+            return mediaOf(fetchInfo(id), id);
+        } catch (Exception e) {
+            if (!isUnplayable(e)) throw e;
+            try {
+                return IosProducerFallback.fetch(http, id);
+            } catch (Throwable t) {
+                Log.e("bajarYoutube", "Reintento IOS_PRODUCER falló", t);
+                throw e;
+            }
+        }
+    }
+
     // ---------- getInfo ----------
 
     @PluginMethod
@@ -126,24 +199,23 @@ public class DownloaderPlugin extends Plugin {
         }
         executor.execute(() -> {
             try {
-                final StreamInfo info = fetchInfo(id);
-                final long dur = info.getDuration();
+                final Media info = load(id);
                 final JSArray formats = new JSArray();
 
                 for (final boolean webm : new boolean[]{false, true}) {
                     final String container = webm ? "webm" : "mp4";
-                    final AudioStream audio = bestAudio(info, !webm);
+                    final Src audio = info.audio(!webm);
                     boolean recommended = false;
                     for (final int h : HEIGHTS) {
-                        final VideoStream v = pickVideo(info, webm, h);
-                        if (v == null || (v.isVideoOnly() && audio == null)) continue;
+                        final Src v = info.video(webm, h);
+                        if (v == null || (v.videoOnly && audio == null)) continue;
                         final JSObject f = new JSObject();
                         f.put("id", container + "-" + h);
                         f.put("kind", "video");
                         f.put("container", container);
                         f.put("quality", h + "p");
                         f.put("note", note(h));
-                        f.put("size", streamSize(v, dur) + (v.isVideoOnly() ? streamSize(audio, dur) : 0));
+                        f.put("size", v.size + (v.videoOnly ? audio.size : 0));
                         if (!recommended && h <= 1080) {
                             f.put("recommended", true);
                             recommended = true;
@@ -152,22 +224,22 @@ public class DownloaderPlugin extends Plugin {
                     }
                 }
 
-                final AudioStream m4a = bestAudio(info, true);
+                final Src m4a = info.audio(true);
                 if (m4a != null) {
-                    final JSObject f = audioFormat("m4a-128", "m4a", "128 kbps", streamSize(m4a, dur));
+                    final JSObject f = audioFormat("m4a-128", "m4a", "128 kbps", m4a.size);
                     f.put("recommended", true);
                     formats.put(f);
                 }
-                final AudioStream opus = bestAudio(info, false);
+                final Src opus = info.audio(false);
                 if (opus != null) {
-                    formats.put(audioFormat("opus-160", "opus", "160 kbps", streamSize(opus, dur)));
+                    formats.put(audioFormat("opus-160", "opus", "160 kbps", opus.size));
                 }
 
                 final JSObject ret = new JSObject();
                 ret.put("id", id);
-                ret.put("title", info.getName());
-                ret.put("author", info.getUploaderName() != null ? info.getUploaderName() : "");
-                ret.put("thumbnail", thumbnail(info, id));
+                ret.put("title", info.title);
+                ret.put("author", info.author);
+                ret.put("thumbnail", info.thumbnail);
                 ret.put("formats", formats);
                 call.resolve(ret);
             } catch (Throwable e) {
@@ -320,18 +392,17 @@ public class DownloaderPlugin extends Plugin {
         executor.execute(() -> {
             File tmpVideo = null, tmpAudio = null, tmpOut = null;
             try {
-                final StreamInfo info = fetchInfo(id);
+                final Media info = load(id);
                 checkCancelled(job);
-                final long dur = info.getDuration();
                 final File cache = getContext().getCacheDir();
                 final File result;
                 final String ext;
 
                 if (format.equals("m4a-128") || format.equals("opus-160")) {
                     final boolean m4a = format.equals("m4a-128");
-                    final AudioStream a = bestAudio(info, m4a);
+                    final Src a = info.audio(m4a);
                     if (a == null) throw new FormatNotFoundException();
-                    final Progress p = new Progress(downloadId, streamSize(a, dur));
+                    final Progress p = new Progress(downloadId, a.size);
                     tmpAudio = File.createTempFile("baja-a", ".tmp", cache);
                     fetch(job, a, tmpAudio, p);
                     p.emit();
@@ -359,20 +430,20 @@ public class DownloaderPlugin extends Plugin {
                     final int h = parts.length == 2 && parts[1].matches("\\d{1,4}") ? Integer.parseInt(parts[1]) : -1;
                     final boolean webm = parts[0].equals("webm");
                     if (!(webm || parts[0].equals("mp4")) || !isKnownHeight(h)) throw new FormatNotFoundException();
-                    final VideoStream v = pickVideo(info, webm, h);
+                    final Src v = info.video(webm, h);
                     if (v == null) throw new FormatNotFoundException();
                     ext = webm ? "webm" : "mp4";
 
-                    if (!v.isVideoOnly()) {
-                        final Progress p = new Progress(downloadId, streamSize(v, dur));
+                    if (!v.videoOnly) {
+                        final Progress p = new Progress(downloadId, v.size);
                         tmpVideo = File.createTempFile("baja-v", ".tmp", cache);
                         fetch(job, v, tmpVideo, p);
                         p.emit();
                         result = tmpVideo;
                     } else {
-                        final AudioStream a = bestAudio(info, !webm);
+                        final Src a = info.audio(!webm);
                         if (a == null) throw new FormatNotFoundException();
-                        final Progress p = new Progress(downloadId, streamSize(v, dur) + streamSize(a, dur));
+                        final Progress p = new Progress(downloadId, v.size + a.size);
                         tmpVideo = File.createTempFile("baja-v", ".tmp", cache);
                         tmpAudio = File.createTempFile("baja-a", ".tmp", cache);
                         fetch(job, v, tmpVideo, p);
@@ -385,7 +456,7 @@ public class DownloaderPlugin extends Plugin {
                 }
 
                 checkCancelled(job);
-                call.resolve(save(job, result, info.getName(), ext));
+                call.resolve(save(job, result, info.title, ext));
             } catch (CancelledException e) {
                 call.reject("Cancelado", "CANCELLED");
             } catch (Throwable e) {
@@ -483,10 +554,10 @@ public class DownloaderPlugin extends Plugin {
         }
     }
 
-    private void fetch(Job job, Stream s, File file, Progress p) throws Exception {
-        final String url = s.getContent();
+    private void fetch(Job job, Src s, File file, Progress p) throws Exception {
+        final String url = s.url;
         final String sep = url.contains("?") ? "&" : "?";
-        final long len = exactLength(s);
+        final long len = s.exact;
         final byte[] buf = new byte[64 * 1024];
         long got = 0;
         try (FileOutputStream out = new FileOutputStream(file)) {
@@ -703,11 +774,8 @@ public class DownloaderPlugin extends Plugin {
             return "YouTube pidió una verificación. Probá de nuevo más tarde.";
         }
         // NewPipeExtractor 0.27.1: videos "para chicos" devuelven UNPLAYABLE aunque son públicos (PR #1597/#1600).
-        for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t.getClass() == ContentNotAvailableException.class
-                    && t.getMessage() != null && t.getMessage().contains("UNPLAYABLE")) {
-                return "YouTube no deja bajar este video por ahora. Pasa con algunos videos para chicos; probá con otro.";
-            }
+        if (isUnplayable(e)) {
+            return "YouTube no deja bajar este video por ahora. Pasa con algunos videos para chicos; probá con otro.";
         }
         if (has(e, ContentNotAvailableException.class)) {
             return "El video no está disponible. Puede haber sido eliminado.";
